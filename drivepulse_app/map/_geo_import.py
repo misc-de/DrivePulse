@@ -23,6 +23,9 @@ from pathlib import Path
 from drivepulse_app.map._tour_pipeline import extract_turn_waypoints
 
 MAX_WAYPOINTS = 25
+# Upper bound for the KML inside a KMZ. Real tracks are a few MB at most;
+# anything larger is a zip bomb, not a route.
+MAX_KML_BYTES = 50 * 1024 * 1024
 
 SUPPORTED_PATTERNS = (
     "*.gpx", "*.kml", "*.kmz", "*.geojson", "*.json", "*.csv",
@@ -113,7 +116,20 @@ def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1]
 
 
+# expat also reads UTF-16 documents, so look for the markers in those too.
+_DTD_MARKERS = tuple(
+    tag.encode(enc)
+    for tag in ("<!DOCTYPE", "<!ENTITY")
+    for enc in ("utf-8", "utf-16-le", "utf-16-be")
+)
+
+
 def _xml_root(data: bytes) -> ET.Element:
+    # GPX/KML never need a DTD. Refusing DOCTYPE/ENTITY up front keeps
+    # entity-expansion tricks away from the stdlib parser without pulling
+    # in defusedxml.
+    if any(marker in data for marker in _DTD_MARKERS):
+        raise GeoImportError("XML with DOCTYPE/ENTITY declarations is not supported")
     try:
         return ET.fromstring(data)
     except ET.ParseError as exc:
@@ -176,6 +192,8 @@ def _unzip_kml(data: bytes) -> bytes:
             if not kml_names:
                 raise GeoImportError("KMZ contains no KML file")
             preferred = "doc.kml" if "doc.kml" in kml_names else kml_names[0]
+            if zf.getinfo(preferred).file_size > MAX_KML_BYTES:
+                raise GeoImportError("KML inside KMZ is too large")
             return zf.read(preferred)
     except zipfile.BadZipFile as exc:
         raise GeoImportError("invalid KMZ archive") from exc

@@ -58,7 +58,7 @@ downloaded from Hugging Face on demand.
 
 ### MapLibre GL JS
 WebGL vector and 3D map renderer. Vendored under
-`drivepulse_app/map/vendor/maplibre-gl-4.7.1/` so the WebKit map backend
+`drivepulse_app/map/vendor/maplibre-gl-5.24.1/` so the WebKit map backend
 starts without a network round-trip.
 - https://github.com/maplibre/maplibre-gl-js — BSD 3-Clause
 

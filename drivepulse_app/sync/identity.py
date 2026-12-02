@@ -1,8 +1,6 @@
 """Persistent identity paths for local sync pairing."""
 from __future__ import annotations
 
-from pathlib import Path
-
 from drivepulse_app.common import LOG_DIR
 from drivepulse_app.diagnostics import atomic_write_text, get_logger
 from drivepulse_app.sync.crypto import generate_device_id
@@ -11,7 +9,6 @@ log = get_logger(__name__)
 SYNC_DIR = LOG_DIR / "sync"
 CERT_PATH = SYNC_DIR / "cert.pem"
 KEY_PATH = SYNC_DIR / "key.pem"
-QR_TMP = Path("/tmp/drivepulse_pair.png")
 DEVICE_ID_FILE = SYNC_DIR / "device_id.txt"
 
 

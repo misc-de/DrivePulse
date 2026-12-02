@@ -87,3 +87,31 @@ def test_geocode_short_circuits_coordinates():
 
     assert geocode("48.100000, 11.500000", _no_network) == (48.1, 11.5)
     assert parse_point("Marienplatz, München") is None
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_xml_with_entity_declarations_is_refused(tmp_path, encoding):
+    """GPX/KML never need a DTD — entity-expansion payloads ("billion
+    laughs") must be refused before they reach the XML parser, also when
+    the file is UTF-16 encoded."""
+    bomb = (
+        '<?xml version="1.0"?>\n'
+        '<!DOCTYPE gpx [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;">]>\n'
+        '<gpx xmlns="http://www.topografix.com/GPX/1/1"><rte><name>&b;</name>'
+        '<rtept lat="48.1" lon="11.5"/><rtept lat="47.9" lon="11.2"/></rte></gpx>'
+    )
+    f = tmp_path / "bomb.gpx"
+    f.write_bytes(bomb.encode(encoding))
+    with pytest.raises(GeoImportError, match="DOCTYPE"):
+        import_file(f)
+
+
+def test_kmz_with_oversized_kml_is_refused(tmp_path, monkeypatch):
+    from drivepulse_app.map import _geo_import
+
+    monkeypatch.setattr(_geo_import, "MAX_KML_BYTES", len(KML_LINE) - 1)
+    z = tmp_path / "big.kmz"
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("doc.kml", KML_LINE)
+    with pytest.raises(GeoImportError, match="too large"):
+        import_file(z)

@@ -1159,3 +1159,88 @@ def test_sync_dialog_close_stops_server_and_invalidates_starts(drivepulse_module
     assert dialog._server_start_requested is False
     assert dialog._server_start_generation == 21
     assert server.stopped is True
+
+
+def _start_real_sync_server(tmp_path):
+    from drivepulse_app.sync.crypto import generate_tls_keypair
+    from drivepulse_app.sync.server import SyncServer
+
+    cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
+    generate_tls_keypair(cert, key)
+    server = SyncServer(
+        cert,
+        key,
+        pairing_token="pair",
+        session_token="session",
+        on_paired_cb=lambda _info: None,
+        get_export_fn=lambda: {"version": 1, "cars": []},
+        on_import_fn=lambda _data: None,
+    )
+    server.PORT = 18765
+    server.start()
+    return server, cert
+
+
+def test_sync_server_stalled_client_does_not_block_others(tmp_path):
+    """A peer that opens a TCP connection and never starts TLS used to block
+    the single-threaded accept loop (handshake ran inside accept()). The
+    legitimate pairing client must still get through."""
+    import json
+    import socket
+    import ssl
+
+    server, _cert = _start_real_sync_server(tmp_path)
+    try:
+        stalled = socket.create_connection(("127.0.0.1", server.actual_port), timeout=5)
+        try:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            body = json.dumps({"token": "wrong"}).encode()
+            with socket.create_connection(("127.0.0.1", server.actual_port), timeout=3) as raw, \
+                    ctx.wrap_socket(raw) as tls:
+                tls.sendall(
+                    b"POST /pair HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+                    + f"Content-Length: {len(body)}\r\n\r\n".encode() + body
+                )
+                reply = tls.recv(4096)
+            assert reply.startswith(b"HTTP/1.0 403")
+        finally:
+            stalled.close()
+    finally:
+        server.stop()
+
+
+def test_sync_server_claim_pairing_only_once(tmp_path):
+    from drivepulse_app.sync.server import SyncServer
+
+    server = SyncServer(
+        tmp_path / "cert.pem",
+        tmp_path / "key.pem",
+        pairing_token="pair",
+        session_token="session",
+        on_paired_cb=lambda _info: None,
+        get_export_fn=lambda: {},
+        on_import_fn=lambda _data: None,
+    )
+    try:
+        assert server.claim_pairing() is True
+        assert server.claim_pairing() is False
+    finally:
+        server.stop()
+
+
+def test_sync_poller_checks_pinned_fingerprint(tmp_path):
+    """With a stored SPKI fingerprint the poller only reports a peer as
+    reachable if it presents exactly that key."""
+    from drivepulse_app.sync.crypto import get_spki_fingerprint
+    from drivepulse_app.sync.poller import SyncPoller
+
+    server, cert = _start_real_sync_server(tmp_path)
+    try:
+        poller = SyncPoller(lambda _: None)
+        good_fp = get_spki_fingerprint(cert)
+        assert poller._ping("127.0.0.1", server.actual_port, good_fp) is True
+        assert poller._ping("127.0.0.1", server.actual_port, "A" * 43) is False
+    finally:
+        server.stop()

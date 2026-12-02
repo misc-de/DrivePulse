@@ -4,11 +4,12 @@ import hmac
 import ipaddress
 import json
 import os
+import socket
 import ssl
 import threading
 import time
 from collections.abc import Callable
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,10 @@ MAX_SYNC_BODY_BYTES = int(os.environ.get("DRIVEPULSE_SYNC_MAX_BODY_BYTES", str(1
 # Abort pairing after this many failed token attempts. A legitimate client
 # submits exactly one /pair request; anything more is a bruteforce attempt.
 MAX_FAILED_PAIR_ATTEMPTS = 5
+# Per-socket-operation timeout for a client connection (TLS handshake and
+# every read/write). A peer that connects and then stalls is dropped after
+# this instead of holding the connection open forever.
+CONNECTION_TIMEOUT_S = 15
 
 SYNC_ACCESS_OFF = "off"
 SYNC_ACCESS_LAN = "lan_only"
@@ -37,6 +42,36 @@ def is_lan_address(ip: str) -> bool:
     except ValueError:
         return False
     return addr.is_private or addr.is_loopback or addr.is_link_local
+
+
+class _TLSThreadingHTTPServer(ThreadingHTTPServer):
+    """HTTPS server that runs the TLS handshake in the per-connection thread.
+
+    Wrapping the listening socket would run the handshake inside accept(),
+    i.e. in the single serve_forever() loop — one client that opens a TCP
+    connection and never speaks TLS would block every other client,
+    including the legitimate pairing request. Here accept() only hands out
+    a plain socket with a timeout; the handshake happens in the handler
+    thread (see _SyncHandler.setup).
+    """
+
+    daemon_threads = True
+
+    def __init__(self, server_address: tuple[str, int], handler: Callable[..., Any],
+                 ssl_context: ssl.SSLContext) -> None:
+        self._ssl_context = ssl_context
+        super().__init__(server_address, handler)
+
+    def get_request(self) -> tuple[socket.socket, Any]:
+        sock, addr = self.socket.accept()
+        sock.settimeout(CONNECTION_TIMEOUT_S)
+        tls = self._ssl_context.wrap_socket(sock, server_side=True, do_handshake_on_connect=False)
+        return tls, addr
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        # Failed handshakes, timeouts and resets from scanners are expected
+        # noise — log quietly instead of printing a traceback to stderr.
+        log.debug("Sync connection from %s failed", client_address, exc_info=True)
 
 
 class SyncServer:
@@ -110,11 +145,15 @@ class SyncServer:
         def make_handler(*args: Any, **kwargs: Any) -> _SyncHandler:
             return _SyncHandler(server, *args, **kwargs)
 
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+        ctx.load_cert_chain(str(self._cert_path), str(self._key_path))
+
         port = self.PORT
         httpd: HTTPServer | None = None
         for _ in range(10):
             try:
-                httpd = HTTPServer(("0.0.0.0", port), make_handler)
+                httpd = _TLSThreadingHTTPServer(("0.0.0.0", port), make_handler, ctx)
                 break
             except OSError:
                 port += 1
@@ -122,11 +161,6 @@ class SyncServer:
             raise OSError(f"No free port found in range {self.PORT}–{self.PORT + 9}")
         self.actual_port = port
         log.info("Sync server binding on 0.0.0.0:%s (access=%s)", port, self._access_mode)
-
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        ctx.minimum_version = ssl.TLSVersion.TLSv1_3
-        ctx.load_cert_chain(str(self._cert_path), str(self._key_path))
-        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
         self._server = httpd
 
         def _run() -> None:
@@ -150,6 +184,16 @@ class SyncServer:
         if self._timeout_timer is not None:
             self._timeout_timer.cancel()
             self._timeout_timer = None
+
+    def claim_pairing(self) -> bool:
+        """Atomically mark the server paired. False if another client already
+        claimed it — handlers run in parallel threads, so a plain
+        check-then-set could let two clients through."""
+        with self._pair_attempt_lock:
+            if self._paired:
+                return False
+            self.mark_paired()
+            return True
 
     def mark_paired(self) -> None:
         self._paired = True
@@ -204,9 +248,18 @@ class SyncServer:
 
 
 class _SyncHandler(BaseHTTPRequestHandler):
+    # StreamRequestHandler.setup() applies this to the connection, so a
+    # client that stops mid-request cannot pin the handler thread.
+    timeout = CONNECTION_TIMEOUT_S
+
     def __init__(self, srv: SyncServer, *args: Any, **kwargs: Any) -> None:
         self._srv = srv
         super().__init__(*args, **kwargs)
+
+    def setup(self) -> None:
+        if isinstance(self.request, ssl.SSLSocket):
+            self.request.do_handshake()
+        super().setup()
 
     def log_message(self, fmt: str, *args: Any) -> None:
         pass
@@ -295,7 +348,9 @@ class _SyncHandler(BaseHTTPRequestHandler):
                 )
                 self._send_json(400, {"ok": False, "error": "invalid client identity"})
                 return
-            self._srv.mark_paired()
+            if not self._srv.claim_pairing():
+                self._send_json(409, {"ok": False, "error": "already paired"})
+                return
             device_info = {
                 "device_id": device_id,
                 "hostname": hostname,

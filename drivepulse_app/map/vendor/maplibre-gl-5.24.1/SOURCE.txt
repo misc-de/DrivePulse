@@ -1,0 +1,18 @@
+MapLibre GL JS 5.24.1
+====================
+
+Source:  npm tarball maplibre-gl@5.24.1 (dist/maplibre-gl.{js,css}),
+         sha512 integrity checked against registry.npmjs.org
+License: BSD-3-Clause (https://github.com/maplibre/maplibre-gl-js/blob/v5.24.1/LICENSE.txt)
+
+These files are vendored so the app starts and renders the map UI without
+any network round-trip. Map *tiles* still need network; the bundled files
+only cover the renderer + CSS.
+
+To upgrade, replace both files with newer versions from unpkg (or the
+official MapLibre GitHub release), rename the parent directory to match
+the new version, and update the two paths in drivepulse_app/map/map.html
+plus the path in CREDITS.md.
+
+Stay on the 5.x line: 6.x is ESM-only (module worker loaded by URL) and
+needs WebGL2, which the file:// page in WebKit on the phone may not support.

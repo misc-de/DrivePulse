@@ -1,6 +1,7 @@
 """Background poller: prüft alle 30s ob bekannte Sync-Geräte erreichbar sind."""
 from __future__ import annotations
 
+import socket
 import ssl
 import threading
 import urllib.error
@@ -10,6 +11,7 @@ from collections.abc import Callable
 from gi.repository import GLib
 
 from drivepulse_app.diagnostics import get_logger
+from drivepulse_app.sync.crypto import verify_spki_fingerprint
 from drivepulse_app.sync.data import load_paired_devices
 from drivepulse_app.sync.server import SyncServer
 
@@ -53,13 +55,17 @@ class SyncPoller:
         for device in devices:
             host = device.get("host", "")
             port = device.get("port", SyncServer.PORT)
-            if host and self._ping(str(host), int(port)):
+            spki_fp = str(device.get("spki_fingerprint") or "")
+            if host and self._ping(str(host), int(port), spki_fp):
                 reachable = True
                 break
         on_status = self._on_status
         GLib.idle_add(lambda: on_status(reachable) or False)
 
-    def _ping(self, host: str, port: int) -> bool:
+    def _ping(self, host: str, port: int, spki_fp: str = "") -> bool:
+        if spki_fp:
+            return self._handshake_matches(host, port, spki_fp)
+        # Legacy entry without a stored fingerprint: plain HTTPS probe.
         try:
             ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
             ctx.minimum_version = ssl.TLSVersion.TLSv1_3
@@ -80,3 +86,24 @@ class SyncPoller:
             # all mean "peer unreachable". Log at debug so the poll loop doesn't flood.
             log.debug("Sync poller could not reach %s:%s", host, port, exc_info=True)
             return False
+
+    def _handshake_matches(self, host: str, port: int, spki_fp: str) -> bool:
+        """Reachable only if the peer completes a TLS handshake with the key
+        we paired with. Anything else on that address (a different device
+        after a DHCP shuffle, an impostor) counts as unreachable."""
+        try:
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+            # Self-signed peer: trust is the SPKI pin checked below, not a CA.
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            with socket.create_connection((host, port), timeout=PING_TIMEOUT_S) as sock, \
+                    ctx.wrap_socket(sock, server_hostname=host) as tls:
+                cert_der = tls.getpeercert(binary_form=True)
+        except (OSError, ssl.SSLError):
+            log.debug("Sync poller could not reach %s:%s", host, port, exc_info=True)
+            return False
+        if cert_der is None or not verify_spki_fingerprint(cert_der, spki_fp):
+            log.warning("Sync peer %s:%s presented an unexpected certificate", host, port)
+            return False
+        return True

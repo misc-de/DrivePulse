@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <link rel="stylesheet" href="vendor/maplibre-gl-4.7.1/maplibre-gl.css">
+  <link rel="stylesheet" href="vendor/maplibre-gl-5.24.1/maplibre-gl.css">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a2e; }
@@ -75,7 +75,7 @@
     }
   }, true);
 </script>
-<script src="vendor/maplibre-gl-4.7.1/maplibre-gl.js"></script>
+<script src="vendor/maplibre-gl-5.24.1/maplibre-gl.js"></script>
 <script>
 'use strict';
 
@@ -293,7 +293,8 @@ function initMap(lat, lon) {
     pitch: 0,
     bearing: 0,
     maxPitch: 85,            // allow strong 3D tilt for active tours
-    antialias: false,        // faster rendering on mobile/embedded GPU
+    // MapLibre ≥5: WebGL context options live in canvasContextAttributes.
+    canvasContextAttributes: { antialias: false },  // faster rendering on mobile/embedded GPU
     fadeDuration: 0,         // tiles appear instantly, no fade-in overhead
     renderWorldCopies: false, // no duplicate world tiles
     attributionControl: { compact: true },  // bottom-right OSM credit
