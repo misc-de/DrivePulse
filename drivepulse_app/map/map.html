@@ -816,14 +816,18 @@ function _scheduleOnlineRetry() {
   if (_onlineRetry) clearTimeout(_onlineRetry);
   _onlineRetry = setTimeout(() => {
     _onlineRetry = null;
-    if (_offlineFallback) _applyStyle(_desiredStyleKey, 12000);
+    if (_offlineFallback) _applyStyle(_desiredStyleKey, STYLE_WATCHDOG_MS + 2000);
   }, 15000);
 }
 
 // After requesting a network-backed style, give it a few seconds to load.
 // 'street' fetches a style JSON that simply hangs/fails with no connectivity,
 // so isStyleLoaded() never flips — that's our offline signal.
-function _armStyleWatchdog(timeoutMs = 4000) {
+// On the phone a vector style needs ~5-6 s to finish loading (MapLibre 5),
+// so a shorter window falsely drops to OFFLINE_STYLE and blanks the map
+// until the 15 s retry. Real offline is mostly caught by navigator.onLine.
+const STYLE_WATCHDOG_MS = 10000;
+function _armStyleWatchdog(timeoutMs = STYLE_WATCHDOG_MS) {
   if (_styleWatchdog) clearTimeout(_styleWatchdog);
   _styleWatchdog = setTimeout(() => {
     _styleWatchdog = null;
@@ -833,7 +837,7 @@ function _armStyleWatchdog(timeoutMs = 4000) {
 
 // Retries pass a longer watchdog so a slow but working connection gets to
 // finish loading instead of being cut off again every cycle.
-function _applyStyle(key, watchdogMs = 4000) {
+function _applyStyle(key, watchdogMs = STYLE_WATCHDOG_MS) {
   if (!map) return;
   _desiredStyleKey = key;
   _offlineFallback = false;
