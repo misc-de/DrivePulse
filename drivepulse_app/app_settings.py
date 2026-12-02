@@ -223,15 +223,13 @@ def load_settings() -> dict[str, Any]:
             if plain and plain != keyring_val:
                 # JSON had a stale leftover — wipe it next save.
                 result[f"__migrate_clear_json_{field}__"] = True
-        elif plain:
-            # Fresh migration: keyring is empty but JSON has a value.
-            if secret_store(field, plain):
-                log.info("Migrated %s from settings.json into the keyring", field)
-                result[f"__migrate_clear_json_{field}__"] = True
-            # Either way the user expects the key to live in the
-            # keyring from now on; keep the value in-memory but mark
-            # the JSON copy for removal so the next save flushes a
-            # clean file.
+        elif plain and secret_store(field, plain):
+            # Fresh migration: keyring was empty but JSON had a value. Keep
+            # the value in-memory but mark the JSON copy for removal so the
+            # next save flushes a clean file. If storing fails, the JSON
+            # value stays as the only copy.
+            log.info("Migrated %s from settings.json into the keyring", field)
+            result[f"__migrate_clear_json_{field}__"] = True
     return result
 
 
