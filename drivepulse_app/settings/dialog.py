@@ -21,6 +21,7 @@ from drivepulse_app import updater
 from drivepulse_app.common import SUPPORTED_LANGUAGES, _normalize_language, _translate, language_name
 from drivepulse_app.diagnostics import get_logger
 from drivepulse_app.obd.devices import scan_obd_devices
+from drivepulse_app.sandbox import IN_FLATPAK
 from drivepulse_app.settings.bluetooth import SettingsBluetoothMixin
 from drivepulse_app.settings.dashcam import SettingsDashcamMixin
 from drivepulse_app.settings.row_callbacks import SettingsRowCallbacksMixin
@@ -675,6 +676,11 @@ class SettingsDialog(
         )
         self._update_btn.connect("clicked", self._on_check_update)
         self._update_row.add_suffix(self._update_btn)
+        if IN_FLATPAK:
+            # Updates come through the Flatpak remote; the git/zip updater
+            # would try to rewrite the read-only /app tree.
+            self._update_btn.set_visible(False)
+            self._update_row.set_subtitle(f"v{current_version}")
         app_group.add(self.language_row)
         app_group.add(self.mock_row)
         app_group.add(self._update_row)
@@ -684,7 +690,9 @@ class SettingsDialog(
         logging_group.add(self.log_app_row)
         logging_group.add(self.log_obd_row)
         logging_group.add(self.obd_auto_record_row)
-        logging_group.add(self.background_recording_row)
+        if not IN_FLATPAK:
+            # The recorder runs as a systemd user unit — out of the sandbox's reach.
+            logging_group.add(self.background_recording_row)
         app_page.add(logging_group)
 
         self._thumb_cache_row = Adw.SpinRow.new_with_range(10, 2000, 50)

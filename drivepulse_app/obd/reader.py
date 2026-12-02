@@ -55,6 +55,7 @@ from drivepulse_app.obd.polling import (
     should_query_key,
 )
 from drivepulse_app.obd.scanner import ObdScanner
+from drivepulse_app.sandbox import IN_FLATPAK
 from drivepulse_app.sensors.bluetooth import BluetoothPtyBridge
 
 try:
@@ -411,6 +412,11 @@ class ObdReader(ObdUdsMixin, GObject.Object):
 
     def _rfcomm_bind(self, addr: str, channel: int) -> str | None:
         """Bind a Bluetooth address to an rfcomm device node. Returns device path or None."""
+        if IN_FLATPAK:
+            # rfcomm/pkexec are host tools the sandbox can't reach; the
+            # direct RFCOMM socket is the only Bluetooth path there.
+            self._connection_log("rfcomm_bind_skipped_flatpak", addr=addr, channel=channel)
+            return None
         # Find a free rfcomm slot (0-9)
         slot = 0
         for i in range(10):

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.1
+Type=Application
+Name=DrivePulse
+Comment=OBD-II dashboard, navigation and trip log
+Comment[de]=OBD-II-Armaturenbrett, Navigation und Fahrtenbuch
+Icon=de.cais.DrivePulse
+Exec=drivepulse
+Terminal=false
+Categories=Utility;
+Keywords=OBD;Car;Vehicle;Dashboard;GPS;Navigation;Auto;Fahrzeug;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;

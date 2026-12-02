@@ -33,6 +33,7 @@ from drivepulse_app.dashcam.page import DashcamPage
 from drivepulse_app.db import DriveDB
 from drivepulse_app.diagnostics import get_logger, set_log_enabled
 from drivepulse_app.map.page import MapPage
+from drivepulse_app.sandbox import IN_FLATPAK
 from drivepulse_app.stopwatch.page import StopWatchPage
 from drivepulse_app.ui.gauge import Gauge
 
@@ -459,6 +460,11 @@ class DashboardWindow(
             _translate(self.language, "nav.stopwatch"),
             "stopwatch-symbolic",
         )
+
+        if IN_FLATPAK:
+            # The phone camera needs FuriOS' droidcamsrc GStreamer plugin,
+            # which the Flatpak runtime doesn't have.
+            self.dashcam_stack_page.set_visible(False)
 
         self.view_stack.connect("notify::visible-child-name", self._on_visible_page_changed)
 
@@ -1064,6 +1070,8 @@ class DashboardWindow(
         if current == self.PAGE_CARS and velocity_x > 0 and self.cars_page.is_detail_open():
             return
         pages = [self.PAGE_CARS, self.PAGE_MAP, self.PAGE_DASHCAM, self.PAGE_DASHBOARD, self.PAGE_STOPWATCH]
+        if IN_FLATPAK:
+            pages.remove(self.PAGE_DASHCAM)
         try:
             index = pages.index(current)
         except ValueError:

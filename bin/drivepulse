@@ -1,0 +1,5 @@
+#!/bin/sh
+# Flatpak launcher: the app lives under /app/lib/drivepulse as a plain tree.
+export PYTHONPATH=/app/lib/drivepulse${PYTHONPATH:+:$PYTHONPATH}
+cd /app/lib/drivepulse
+exec python3 -m drivepulse_app.app "$@"

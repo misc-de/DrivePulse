@@ -88,6 +88,20 @@ Background recording runs as a separate process (`python3 -m drivepulse_app.serv
 
 ---
 
+## Flatpak (FuriOS, aarch64)
+
+On FuriOS phones DrivePulse is available from [FuriHub](https://furihub.github.io/repo/), a community Flatpak remote:
+
+```bash
+flatpak install --user https://furihub.github.io/repo/de.cais.DrivePulse.flatpakref
+```
+
+The Flatpak leaves out what needs tools outside the sandbox: the dashcam (FuriOS' `droidcamsrc` camera plugin), background recording (systemd user service), the `rfcomm` fallback and the Bluetooth inquiry repair (`pkexec`). Updates come through `flatpak update`; the built-in updater is hidden. Its data lives in `~/.var/app/de.cais.DrivePulse/`, apart from a native install. For the full feature set use the native install below.
+
+The bundle is built from [`de.cais.DrivePulse.yaml`](de.cais.DrivePulse.yaml) and attached to each GitHub release as `de.cais.DrivePulse-aarch64.flatpak`; FuriHub picks it up from there.
+
+---
+
 ## Installation (desktop integration)
 
 ```bash
@@ -109,7 +123,7 @@ drivepulse_app/
   app.py              Entry point (Adw.Application, `python3 -m drivepulse_app.app`)
   app_settings.py     Persistent user settings (JSON)
   common.py, translations.py, diagnostics.py, http_client.py, credentials.py,
-  startup_info.py, updater.py, telemetry_utils.py, trip_recorder.py
+  startup_info.py, updater.py, telemetry_utils.py, trip_recorder.py, sandbox.py
 
   dashboard/          Main window, gauge canvas + DashData, responsive layout,
                       telemetry dispatch, theming, nav routing

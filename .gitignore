@@ -15,3 +15,9 @@ drivepulse.db
 .github
 .agents
 .github/workflows
+# Flatpak build artefacts
+/repo/
+/build-dir/
+.flatpak-builder/
+.flatpak-build/
+*.flatpak

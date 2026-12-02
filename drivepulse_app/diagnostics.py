@@ -9,8 +9,10 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from drivepulse_app.sandbox import state_dir
+
 _LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
-_LOG_DIR = Path(os.environ.get("OBD_LOG_DIR", Path.home() / ".local" / "state" / "drivepulse"))
+_LOG_DIR = state_dir()
 _LOG_MAX_BYTES = 5 * 1024 * 1024
 _LOG_BACKUP_COUNT = 3
 _ROOT_LOGGER_NAME = "drivepulse_app"

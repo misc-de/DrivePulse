@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>de.cais.DrivePulse</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-PolyForm-Noncommercial-1.0.0</project_license>
+  <name>DrivePulse</name>
+  <summary>OBD-II dashboard, navigation and trip log for the car</summary>
+  <developer id="io.github.misc-de">
+    <name>misc-de</name>
+  </developer>
+  <description>
+    <p>DrivePulse turns a Linux phone into an in-car companion. Connect an OBD-II
+      adapter (ELM327, OBDLink) over Bluetooth or USB and get a live dashboard,
+      navigation and a trip log – without sending anything to the cloud.</p>
+    <ul>
+      <li>Dashboard with several gauge themes, light and dark, portrait and landscape</li>
+      <li>Trip log: every drive with track, speed, RPM and G-force</li>
+      <li>Navigation with turn-by-turn voice, rerouting, traffic layer and tour import (GPX, KML, GeoJSON, CSV)</li>
+      <li>Performance meter for acceleration runs with split times</li>
+      <li>Vehicle library with OBD scans, health snapshot and scan comparison</li>
+      <li>Sync between two of your own devices over local Wi-Fi, paired by QR code</li>
+    </ul>
+    <p>The Flatpak leaves out what needs tools outside the sandbox: the dashcam,
+      background recording without the app open, and the rfcomm fallback for
+      Bluetooth adapters. The native install from the source repository has them.</p>
+    <p>Under active development, AI-assisted. Licensed for noncommercial use.</p>
+  </description>
+  <launchable type="desktop-id">de.cais.DrivePulse.desktop</launchable>
+  <url type="homepage">https://github.com/misc-de/DrivePulse</url>
+  <url type="bugtracker">https://github.com/misc-de/DrivePulse/issues</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Vehicles</caption>
+      <image>https://raw.githubusercontent.com/misc-de/DrivePulse/main/docs/screenshots/01-vehicles.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Trip log</caption>
+      <image>https://raw.githubusercontent.com/misc-de/DrivePulse/main/docs/screenshots/02-trip-log.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Tour map</caption>
+      <image>https://raw.githubusercontent.com/misc-de/DrivePulse/main/docs/screenshots/03-tour-map.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Dashboard</caption>
+      <image>https://raw.githubusercontent.com/misc-de/DrivePulse/main/docs/screenshots/05-dashboard.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Performance meter</caption>
+      <image>https://raw.githubusercontent.com/misc-de/DrivePulse/main/docs/screenshots/06-performance-meter.webp</image>
+    </screenshot>
+  </screenshots>
+  <recommends>
+    <control>touch</control>
+  </recommends>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.5.103" date="2026-12-02">
+      <description>
+        <p>First Flatpak release, for FuriHub (aarch64).</p>
+        <p>Security: MapLibre 5.24.1, sync server no longer blocked by a stalled
+          client, sync peer pinned by its certificate fingerprint, GPX/KML import
+          refuses DTD entities.</p>
+      </description>
+    </release>
+  </releases>
+</component>

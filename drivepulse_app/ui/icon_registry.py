@@ -14,6 +14,7 @@ from gi.repository import Gdk, Gio, Gtk
 
 from drivepulse_app.common import APP_ID
 from drivepulse_app.diagnostics import get_logger
+from drivepulse_app.sandbox import IN_FLATPAK
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 log = get_logger(__name__)
@@ -74,9 +75,10 @@ def register_local_icon(app_dir: Path | None = None) -> None:
     if icons_dir.is_dir():
         theme.add_search_path(str(icons_dir))
 
-    # App icon (PNG, for window/taskbar).
+    # App icon (PNG, for window/taskbar). The Flatpak installs it under
+    # /app/share/icons, and its app tree is read-only for this cache.
     local_icon = app_dir / "icons" / "icon.png"
-    if local_icon.exists():
+    if local_icon.exists() and not IN_FLATPAK:
         try:
             cache_dir = app_dir / ".icon-cache" / "hicolor" / "128x128" / "apps"
             cache_dir.mkdir(parents=True, exist_ok=True)

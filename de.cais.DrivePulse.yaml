@@ -1,0 +1,215 @@
+# Flatpak manifest for DrivePulse — aarch64 only, published through FuriHub.
+#
+#   flatpak-builder --arch=aarch64 --repo=repo --force-clean build-dir de.cais.DrivePulse.yaml
+#   flatpak build-bundle --arch=aarch64 \
+#       --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+#       repo de.cais.DrivePulse-aarch64.flatpak de.cais.DrivePulse master
+#
+# The bundle goes onto the GitHub release; FuriHub picks it up from there.
+# Inside the sandbox the dashcam, the background recorder service, the rfcomm
+# fallback and the built-in updater are hidden (drivepulse_app/sandbox.py).
+id: de.cais.DrivePulse
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: drivepulse
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # map tiles, routing, geocoding, traffic, VIN lookups, device sync
+  - --share=network
+  # OBD dongles: RFCOMM sockets plus BlueZ for discovery, pairing, power-on
+  - --allow=bluetooth
+  - --system-talk-name=org.bluez
+  # USB OBD adapters (/dev/ttyUSB*, /dev/ttyACM*)
+  - --device=all
+  # position for navigation and the trip log
+  - --system-talk-name=org.freedesktop.GeoClue2
+  # voice announcements (espeak-ng)
+  - --socket=pulseaudio
+  # screen rotation on Phosh
+  - --talk-name=org.gnome.Mutter.DisplayConfig
+  # accelerometer for the G-force display: sensorfwd (FuriOS) or iio-sensor-proxy
+  - --system-talk-name=com.nokia.SensorService
+  - --filesystem=/run/sensord.sock
+  - --system-talk-name=net.hadess.SensorProxy
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/cmake
+  - /share/gir-1.0
+  - /share/doc
+  - /share/man
+  - /share/vala
+  - '*.a'
+  - '*.la'
+
+modules:
+  # Python packages from PyPI as pinned wheels (no network during the build).
+  - name: python3-deps
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-index --no-deps --no-build-isolation --prefix=/app --find-links=. *.whl
+    sources:
+      - type: file
+        url: https://files.pythonhosted.org/packages/07/bc/587a445451b253b285629263eb51c2d8e9bcea4fc97826266d186f96f558/pyserial-3.5-py2.py3-none-any.whl
+        sha256: c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0
+      - type: file
+        url: https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl
+        sha256: 2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0
+      - type: file
+        url: https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl
+        sha256: 0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
+      - type: file
+        url: https://files.pythonhosted.org/packages/58/a2/bb081bab032533a855d44de1d56f8e8426114ff1ba5d1f07a438a0a654f8/idna-3.20-py3-none-any.whl
+        sha256: ab7ae7122974553370f0bdb919e1a960b2cd1bc1ef0276416d896db81c14582c
+      - type: file
+        url: https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl
+        sha256: 7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
+      - type: file
+        url: https://files.pythonhosted.org/packages/cc/61/d01fc49b8dea277640b55a9e15960dbca9fdc8c9fde18e572d39c59f4019/charset_normalizer-3.5.1-py3-none-any.whl
+        sha256: 6df0ec430f9a831772c23ca5a224cba36517a58a84bb32c32bb59a9fa67c47f6
+      - type: file
+        url: https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl
+        sha256: a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+      - type: file
+        only-arches: [aarch64]
+        url: https://files.pythonhosted.org/packages/67/b8/b42132ca113dc567d37684437b46ca1dafc885902b02a110a02d5b511857/cffi-2.1.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+        sha256: 58acb8ab8e295e6c5ea12f888cbb13cf21511ef2a3303a23f4325c29d17fe5c1
+      - type: file
+        only-arches: [aarch64]
+        url: https://files.pythonhosted.org/packages/d9/69/c9bd862c3bf43d6399c433caf002df16e2dffd4be49bdf515cda38038711/cryptography-50.0.2-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl
+        sha256: 79def8d059362e7831389ed3be0ecdf58a89386e1271e35dd9f5af84e81bffd0
+
+  # BlueZ agent for PIN pairing of cheap ELM327 clones (obd/_pair_agent.py)
+  - name: dbus-python
+    buildsystem: meson
+    config-opts:
+      - -Dtests=false
+      - -Ddoc=false
+    sources:
+      - type: archive
+        url: https://files.pythonhosted.org/packages/f3/cc/23f24bc7cbfec3a0ab508b7e11bc98837d77a91445d5f666a8545353a147/dbus_python-1.5.1.tar.gz
+        sha256: 57423cf87d09b7d084f420b55b737fe654c33339b06df77945620d97795c6ac4
+
+  # bluetoothctl only: device list, discovery, power-on. Talks to the host's
+  # bluetoothd over D-Bus; the daemon itself is not built.
+  - name: bluetoothctl
+    config-opts:
+      - --disable-systemd
+      - --disable-udev
+      - --disable-cups
+      - --disable-obex
+      - --disable-mesh
+      - --disable-midi
+      - --disable-monitor
+      - --disable-tools
+      - --disable-manpages
+      - --disable-datafiles
+      - --disable-asha
+      - --enable-client
+    make-args:
+      - client/bluetoothctl
+    no-make-install: true
+    post-install:
+      - install -Dm755 client/bluetoothctl /app/bin/bluetoothctl
+    sources:
+      - type: archive
+        url: https://www.kernel.org/pub/linux/bluetooth/bluez-5.88.tar.xz
+        sha256: 6952c39eb5f8b0ee712cc50ab3bcff03be17c410dd97ca640f4849d9a1653ba3
+
+  # QR code for sync pairing (sync/qrgen.py calls qrencode)
+  - name: qrencode
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DWITH_TOOLS=ON
+      - -DBUILD_SHARED_LIBS=ON
+      - -DCMAKE_BUILD_TYPE=Release
+      # qrencode 4.1.1 declares cmake_minimum_required(3.1.0), which CMake 4 refuses
+      - -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+    sources:
+      - type: archive
+        url: https://github.com/fukuchi/libqrencode/archive/refs/tags/v4.1.1.tar.gz
+        sha256: 5385bc1b8c2f20f3b91d258bf8ccc8cf62023935df2d2676b5b67049f31a049c
+
+  # voice announcements
+  - name: pcaudiolib
+    config-opts:
+      - --with-pulseaudio
+      - --without-alsa
+      - --without-oss
+    sources:
+      - type: archive
+        url: https://github.com/espeak-ng/pcaudiolib/releases/download/1.3/pcaudiolib-1.3.tar.gz
+        sha256: e8bd15f460ea171ccd0769ea432e188532a7fb27fa73ec2d526088a082abaaad
+
+  - name: espeak-ng
+    no-parallel-make: true
+    config-opts:
+      - --with-pcaudiolib
+      - --without-mbrola
+      - --without-sonic
+      - --without-speechplayer
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz
+        sha256: bb4338102ff3b49a81423da8a1a158b420124b055b60fa76cfb4b18677130a23
+
+  # runtime library for libshumate's vector renderer
+  - name: protobuf-c
+    config-opts:
+      - --disable-protoc
+    sources:
+      - type: archive
+        url: https://github.com/protobuf-c/protobuf-c/releases/download/v1.5.2/protobuf-c-1.5.2.tar.gz
+        sha256: e2c86271873a79c92b58fef7ebf8de1aa0df4738347a8bd5d4e65a80a16d0d24
+
+  # the map (preferred backend); not part of the GNOME runtime
+  - name: libshumate
+    buildsystem: meson
+    config-opts:
+      - -Dgir=true
+      - -Dvapi=false
+      - -Dgtk_doc=false
+      - -Ddemos=false
+      - -Dsysprof=disabled
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/libshumate/1.7/libshumate-1.7.1.tar.xz
+        sha256: 5316878f7d6a2124d8d53bdd3a34b3656f1c2337b2082aa59ed667969c0bd8f4
+
+  - name: drivepulse
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/drivepulse
+      - cp -r drivepulse_app themes lang icons VERSION LICENSE CREDITS.md /app/lib/drivepulse/
+      - find /app/lib/drivepulse -name __pycache__ -prune -exec rm -rf {} +
+      # The app compiles the icon bundle on demand into its own tree, which is
+      # read-only here — build it now so it is never stale.
+      - cd /app/lib/drivepulse/icons && glib-compile-resources --target=icons.gresource icons.gresource.xml
+      - python3 -m compileall -q /app/lib/drivepulse/drivepulse_app /app/lib/drivepulse/themes
+      - install -Dm755 bin/drivepulse /app/bin/drivepulse
+      - install -Dm644 data/de.cais.DrivePulse.desktop -t /app/share/applications/
+      - install -Dm644 data/de.cais.DrivePulse.metainfo.xml -t /app/share/metainfo/
+      - install -Dm644 icons/icon.png /app/share/icons/hicolor/128x128/apps/de.cais.DrivePulse.png
+    sources:
+      - type: dir
+        path: .
+        skip:
+          - repo
+          - .flatpak-builder
+          - .flatpak-build
+          - .git
+          - tests
+          - docs
+          - .mypy_cache
+          - .ruff_cache
+          - .pytest_cache
+          - .coverage
+          - .icon-cache
+          - __pycache__

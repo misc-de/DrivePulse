@@ -16,7 +16,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gdkpixbuf-2.0 \
-            libcairo2-dev pkg-config
+            libcairo2-dev pkg-config appstream desktop-file-utils
       - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
@@ -32,3 +32,7 @@ jobs:
         run: mypy
       - name: Test
         run: pytest -q
+      - name: AppStream & desktop entry (Flatpak)
+        run: |
+          appstreamcli validate --no-net data/de.cais.DrivePulse.metainfo.xml
+          desktop-file-validate data/de.cais.DrivePulse.desktop

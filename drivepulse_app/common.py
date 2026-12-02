@@ -14,6 +14,7 @@ gi.require_version("Gtk", "4.0")
 if TYPE_CHECKING:
     from gi.repository import Gtk
 
+from drivepulse_app.sandbox import state_dir
 from drivepulse_app.translations import SOURCE_LANGUAGE, SUPPORTED_LANGUAGES, TRANSLATIONS
 from drivepulse_app.translations import language_name as language_name
 
@@ -42,7 +43,7 @@ def _env_int_or_none(name: str) -> int | None:
 APP_ID = "de.cais.DrivePulse"
 _VERSION_FILE = Path(__file__).parent.parent / "VERSION"
 APP_VERSION: str = _VERSION_FILE.read_text(encoding="utf-8").strip() if _VERSION_FILE.exists() else "?"
-LOG_DIR = Path(os.environ.get("OBD_LOG_DIR", Path.home() / ".local" / "state" / "drivepulse"))
+LOG_DIR = state_dir()
 LOG_FILE = LOG_DIR / "obd-log.json"
 CONNECTION_LOG_FILE = LOG_DIR / "drivepulse-log.json"
 THEMES_DIR = LOG_DIR / "themes"

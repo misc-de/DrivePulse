@@ -78,6 +78,7 @@ from drivepulse_app.dashboard.page import DashboardCanvas as DashboardCanvas
 from drivepulse_app.dashboard.window import DashboardWindow
 from drivepulse_app.diagnostics import get_logger
 from drivepulse_app.obd.reader import ObdReader as ObdReader
+from drivepulse_app.sandbox import IN_FLATPAK
 from drivepulse_app.startup_info import get_missing_required, print_required_python_packages
 from drivepulse_app.stopwatch.page import StopWatchPage as StopWatchPage
 from drivepulse_app.ui.gauge import GAUGE_THEMES as GAUGE_THEMES
@@ -217,6 +218,9 @@ class ObdDashboardApp(Adw.Application):
         # launches never prompt.
         # Runs after ``window.present()`` so it has a proper parent to anchor
         # the explanation dialog against.
+        # Not in the Flatpak: the repair needs pkexec and hciconfig on the host.
+        if IN_FLATPAK:
+            return
         try:
             from drivepulse_app.obd.bt_stack_repair import ensure_bt_inquiry_enabled
             ensure_bt_inquiry_enabled(parent=self.window)
